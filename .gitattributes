@@ -1,4 +1,0 @@
-*.sh text eol=lf
-*.bat text eol=crlf
-*.md text eol=lf
-*.html text eol=lf

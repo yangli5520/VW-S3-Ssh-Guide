@@ -1,201 +1,141 @@
-# 大众 ID.4（MEB Gen1 / ICAS3）S3 工具棒 SSH 傻瓜式操作教程与安全加固脚本
+# 大众 ID.4 ESP32-S3-N16R8 临时 SSH 工具棒
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-MEB%20Gen1%20%2F%20ICAS3%20(2xxx%2F3xxx)-green.svg)](#先确认你的车能不能用)
 
-> **核心原则**：安全第一。**挂 P 挡操作、先开热点、先用「临时 SSH」体检备份；没把握之前绝不修改原厂启动脚本。**  
-> 本仓库只包含教程文档、Windows 批处理助手和车机端 Shell 脚本，**不包含**任何车机固件镜像、厂商二进制、私钥、车辆数据或个人隐私信息。
+用一块 **ESP32-S3-N16R8 双 Type-C 开发板** + 配套 Windows 脚本，免拆机、免 U 盘、免手敲长命令，按需在大众 ID.4 Linux 车机上启动**仅运行于内存 `/tmp` 的临时 SSH**，同时自带手机端网页虚拟键盘和 SSH 加密隧道装 APK 工具。
 
-- 📖 **图文网页版（可开启 GitHub Pages 在线阅读）**：[`docs/index.html`](docs/index.html)
+> **安全提示**
+> - 本工具**仅限车辆挂 P 挡静止停放时使用**，操作完毕立即拔下板卡，**严禁插着板卡行车**。
+> - 默认模式只向车机内存 `/tmp` 与运行时 `iptables` 写入临时配置，**不修改 `/lge` 或 `/data` 持久分区**。如未通过 SSH/ADB 自行改动车机文件，重启车机即可清空本次临时状态。
+> - 开源协议见 [LICENSE](LICENSE)；使用本项目所产生的任何风险由使用者自行承担。
 
 ---
 
-## 目录结构
+## 0. 你需要准备什么
+
+| 物品 | 要求 | 避坑提醒 |
+|---|---|---|
+| 开发板 | **ESP32-S3-WROOM-1-N16R8**（16MB Flash + 8MB OPI PSRAM，双 Type-C 口） | 认准主控丝印 `ESP32-S3-N16R8`；普通 ESP32 / C3 / C6 无原生 USB HID，不适用 |
+| 数据线 | 至少 1 根**支持数据传输**的 USB 线 | **纯充电线无法识别**；部分克隆板原生 OTG 口缺 5.1kΩ `Rd` 电阻，若双头 C-to-C 线无反应，请改用 **Type-C 转 USB-A 母口 + A-to-C 数据线** |
+| 电脑 | Windows 10 / 11 笔记本（带 WiFi） | 自带 OpenSSH 即可（脚本也会自动探测 Git for Windows 里的 `ssh.exe`） |
+| 手机 | 任意智能手机 | 用于连板卡热点 `ID4-S3-Tool` 点按钮控制 |
+
+> **双 Type-C 口辨认与供电禁忌（必看）**
+> - **CH340C 串口烧录口**：靠近 `RST` / `BOOT` 按键与 TX/RX 指示灯，**只用于连电脑烧录固件**。
+> - **原生 USB-OTG 口**：直连芯片 `GPIO19 (USB_D-)` / `GPIO20 (USB_D+)`（板载 WS2812B 彩灯位于 `GPIO48`），**用于插车机或电脑模拟键盘**。
+> - **严禁同时插两个 Type-C 口**（许多开发板双口 5V 共线，防止电脑与车机之间电源倒灌）。
+
+---
+
+## 步骤 1：给板卡刷入固件（二选一）
+
+### 方式 A：免装 VS Code，网页 1 分钟直刷（推荐新手）
+
+1. 从本仓库 **Releases** 页面或直接下载 **[firmware/id4-s3-tool-merged-0x0.bin](firmware/id4-s3-tool-merged-0x0.bin)**（单文件合并固件，烧录偏移 `0x0`）。
+2. 用数据线将开发板的 **CH340C 串口口** 插到电脑（若电脑未识别 `COM` 口，先安装 WCH 官方 `CH341SER` 驱动）。
+3. 用 Chrome 或 Edge 浏览器打开乐鑫官方网页烧录工具：[ESP Tool JS](https://espressif.github.io/esptool-js/)。
+4. 点击 **Connect**，选中开发板对应的 `COM` 口（如出现连接失败，按住板卡 `BOOT` 键 → 点按一下 `RST` 键 → 松开 `BOOT` 键后再点 Connect）。
+5. **Flash Address** 填写 **`0x0`**，选择刚下载的 `id4-s3-tool-merged-0x0.bin`，点击 **Program** 等待进度条到 100%。
+6. **烧录完成后点按一下板卡上的 `RST` 键**退出下载模式，板载彩灯亮起**蓝色慢速呼吸灯**即刷写成功。
+
+### 方式 B：用 VS Code + PlatformIO 从源码编译烧录（适合开发者）
+
+1. 将本仓库下载/克隆到**纯英文且不含空格**的路径（例如 `C:\dev\id4-s3-tool`）。
+2. 打开 VS Code，安装 **`PlatformIO IDE`** 扩展，打开本项目目录。
+3. 把开发板的 **CH340C 串口口** 插到电脑，在 VS Code 底部状态栏选择对应 `COM` 口。
+4. 依次点击 **Build**（首次会联网下载 `espressif32@6.9.0` 工具链）→ **Upload** 烧录。若之前手动进过下载模式，刷完后点按一次 `RST` 键启动。
+
+---
+
+## 步骤 2：在家里先做电脑自测（强烈建议，省得上车白跑）
+
+1. 拔掉烧录线，改用**带数据传输的线缆**将开发板的 **原生 USB-OTG 口** 插到电脑。
+2. 观察板载彩灯变为**常亮淡绿灯**（表示电脑已识别为 HID 键盘）。
+   - *GPIO48 彩灯状态速查*：蓝色慢呼吸 = 等 USB 枚举｜常亮淡绿 = 已连就绪｜青色快闪 = 正在输入｜红色快闪 = 抢窗救砖模式已武装。
+3. 手机连接板卡发出的 WiFi：
+   - 名称：**`ID4-S3-Tool`**
+   - 默认密码：**`id4s3tool888`**
+   - 如手机弹出“无互联网连接”，请点击 **“保持连接 / 使用此网络”**（或暂时关闭移动数据），再打开浏览器访问 **`http://192.168.4.1`**。
+4. 确认网页右上角显示绿色 `已连接车机 USB`。电脑打开空白记事本并将输入法切至**纯英文（EN）**，手机切到【虚拟键盘】标签页输入 `hello id4` 点击【发送并回车】——记事本里打出字即硬件与网页自测通过。
+5. 双击运行 **[pc-tools/0-check-pc-env.bat](pc-tools/0-check-pc-env.bat)**，自动体检本机 `ssh`、`ssh-keygen`、`adb` 与板卡 USB 状态。
+
+---
+
+## 步骤 3：上车 4 步开启临时 SSH
+
+1. **挂 P 挡开机，先开车机热点**：车机通电进主界面，**先在车机屏幕打开 WiFi 热点**（名称形如 `My VW xxxx`，务必设好热点密码），避免后续开热点刷新防火墙规则。
+2. **插板卡 OTG 口**：将开发板的 **原生 USB-OTG 口** 插入车机中控台**带数据传输**的 Type-C 口（若 3 秒后仍为蓝灯，换一个接口或改用 C-to-A 转接头 + A-to-C 数据线）。确认灯变**常亮淡绿**。
+3. **手机一键开启**：手机连 `ID4-S3-Tool` 打开 `http://192.168.4.1`，点击 **【一键开通临时 SSH（免固化·免公钥）】**。
+   - 等待约 **25~45 秒**（以网页进度条到 **100%** 为准；首次排错可先取消勾选“完成后自动切回桌面”，以便在车机黑屏终端里看到 `===ID4_SSH_READY===` 或具体报错）。
+   - *也可不连手机*：确认绿灯后按住板载 `BOOT` 键 **2~5 秒后松开**，即可触发同等流程。
+4. **电脑登录 SSH**：
+   - 先**关闭电脑上的代理/VPN（尤其是 TUN 模式）**，防止劫持 `10.173.x.x` 流量。
+   - 笔记本连接车机热点 `My VW xxxx`。
+   - 双击 **[pc-tools/1-connect-ssh.bat](pc-tools/1-connect-ssh.bat)**，看到提示输入密码时**直接按回车**，出现 `#` 即已拿到车机 `root` 终端。
+
+---
+
+## 步骤 4：电脑一键备份与安装 APK
+
+- **首次连上必跑 — 只读备份与侦察**：双击 **[pc-tools/2-backup-inspect.bat](pc-tools/2-backup-inspect.bat)**，会自动把车机原厂 `wlan_startup.sh`、`wlanmgr.service` 和 `env-report.txt` 保存到 `pc-tools\backups\<时间戳>\`（已被 `.gitignore` 排除，不会误传到 GitHub）。请查看报告里的 `binaries`（确认原厂自带 `sshd` 与 `base64`/`openssl`）和 `android 192.168.0.99`（确认 `TCP_5555_OPEN`）。
+- **通过 SSH 加密隧道装 APK（不暴露 5555 端口）**：
+  1. 双击 **[pc-tools/3-adb-tunnel.bat](pc-tools/3-adb-tunnel.bat)**。若本机未装 `adb.exe`，**在有外网时输入 `Y` 即可一键从 Google 官方下载解压到 `pc-tools\platform-tools\`**（无需手动配系统 `PATH`，也已被 `.gitignore` 排除）。
+  2. 连上车机热点（关掉代理 TUN）后输入车机内部安卓 IP（直接回车默认 `192.168.0.99`），隧道建立后**保持该窗口不要关闭**。
+  3. 另开一个 PowerShell 窗口，按提示执行 `adb connect 127.0.0.1:5555`、`adb devices`、`adb install -r "安装包路径.apk"`。
+
+---
+
+## 常见问题速查表
+
+| 现象 | 常见原因 | 处理办法 |
+|---|---|---|
+| 双击 `.bat` 提示找不到 `ssh` | Windows `PATH` 缺少 `System32\OpenSSH` 或未装 OpenSSH 客户端 | 脚本已内置自动探测 `System32\OpenSSH` 与 Git for Windows；若仍报缺失，请在 Windows 设置 → 可选功能安装 **OpenSSH 客户端**，再跑 `0-check-pc-env.bat` |
+| 未连车机热点却显示 `10.173.189.1:22` 已通 | 电脑代理/VPN 的 **TUN 模式**接管了 TCP 握手 | 连车机热点操作前先关闭代理/VPN（尤其是 TUN 模式）；`1`/`2`/`3` 号脚本均会先校验 `10.173.x.x` 网段 |
+| `0-check-pc-env.bat` 提示板卡仍在 ROM 下载模式 | 烧录后尚未重启退出下载模式 | 点按一下板卡 **`RST` 键**（或重新插拔 OTG 线）即可启动固件 |
+| 插车机后一直是蓝灯，不变淡绿 | 插了纯充电口 / 纯充电线 / 缺 C-to-C `Rd` 电阻 | 更换数据线或改用 C-to-A 转接头 + A-to-C 线，换另一个车机接口重试 |
+| 手机连 `ID4-S3-Tool` 打不开 `192.168.4.1` | 手机因无外网自动切回了移动流量 | 点击 WiFi 弹窗“保持连接”，或暂时关闭手机移动数据 |
+| 点击一键开通后车机屏幕变黑 | 正常的 Linux 控制台切换（`Ctrl+Alt+F1`） | 等待进度条走到 100%，或点击网页【切回原厂桌面 (F7)】/ 备选 `Ctrl+Alt+F2`、`Alt+F2` |
+| 进度条走完但连不上 22 端口 | (1) 打字漏字符校验中止（屏幕显示 `===HASH_MISMATCH_ABORTED===`）；(2) 先注脚本后开热点冲掉了 `iptables`；(3) 原厂固件无 `sshd` | 把打字速度调至 `25ms`、取消勾选自动切回桌面重跑看终端回显；确认已先开热点；若原厂无 `sshd`，需改用 U 盘安装包补齐底座 |
+| 出现异常想恢复原厂 | 未做持久化时全部状态均在内存 `/tmp` | 点击网页【重启车机】，或**长按车机屏幕左侧电源键 10 秒强制重启** |
+| 忘记改过的 `ID4-S3-Tool` WiFi 密码 | 自定义密码保存在板卡 NVS 中 | 给板卡通电后**长按 `BOOT` 键 10 秒**，彩灯闪黄灯 3 次后恢复出厂（密码 `id4s3tool888`，清空公钥、重置热键与速度） |
+
+---
+
+## 仓库目录结构
 
 ```text
-id4-s3-ssh-guide/
-├── README.md                        ← 本傻瓜式教程（GitHub 首页）
-├── LICENSE                          ← MIT 协议（仅覆盖自编文档与脚本）
-├── .gitignore                       ← 自动忽略备份与密钥文件，防止误传
-├── docs/
-│   ├── index.html                   ← 离线/在线图文网页版（GitHub Pages 入口）
-├── pc-tools/                        ← 【Windows 电脑端双击即可使用】
-│   ├── 1-connect-ssh.bat            ← 一键 SSH 连接（支持空密码/密钥、22或2222端口）
-│   ├── 2-backup-inspect.bat         ← 只读体检 + 备份原厂关键文件到电脑（零风险）
-│   ├── 3-deploy-safe-ssh.bat        ← 进阶：部署带「3次失败自动熔断」的安全持久化 SSH
-│   └── 4-rollback-ssh.bat           ← 一键卸载持久化 SSH 并恢复原厂
-└── scripts/                         ← 【车机端 Shell 脚本，全部严格 Unix LF】
-    ├── id4_ssh_fixed_port22.sh      ← 临时 SSH 改进版（22 端口被占用自动回退 2222）
-    ├── hook.sh                      ← 加固版开机钩子（含死手开关自动熔断）
-    ├── serve.sh                     ← 加固版 SSH 服务（2222 预检通过后才碰 22）
-    ├── deploy.sh                    ← 双份备份 + awk 原子替换 + sh -n 校验
-    ├── rollback.sh                  ← 三重路径安全回滚
-    └── adb-setup.sh                 ← Android ADB 通道恢复脚本
+id4-s3-tool/
+├── platformio.ini                 # PlatformIO 编译配置（锁定 espressif32@6.9.0 / dio_opi）
+├── LICENSE                        # MIT 开源许可证
+├── .gitignore                     # 已排除 .pio/、release/、pc-tools/backups/、pc-tools/platform-tools/
+├── README.md                      # 本文档
+├── firmware/
+│   └── id4-s3-tool-merged-0x0.bin # 合并好的单文件免编译固件（烧录地址 0x0）
+├── src/
+│   ├── config.h                   # WiFi 默认值、引脚（GPIO19/20/48/0）与时序常量
+│   ├── car_scripts.h              # 车机端临时 SSH 启动脚本与还原指令生成器
+│   ├── web_ui.h                   # 离线手机网页控制台（一键 SSH / 虚拟键盘 / 救砖与设置）
+│   └── main.cpp                   # ESP32-S3 主固件（双核隔离、SHA-256 校验、HID 队列）
+└── pc-tools/
+    ├── 0-check-pc-env.bat         # 上车前电脑环境一键自检
+    ├── 1-connect-ssh.bat          # 一键连接车机临时 SSH
+    ├── 2-backup-inspect.bat       # 只读备份原厂文件与环境报告
+    ├── 3-adb-tunnel.bat           # SSH 加密隧道 -> ADB（支持一键下载官方 Platform-Tools）
+    ├── 4-gen-ssh-key.bat          # 可选生成 Ed25519 SSH 公钥并复制到剪贴板
+    └── scripts/
+        ├── common.ps1             # 跨电脑通用工具模块（无本机硬编码路径）
+        ├── check-pc-env.ps1
+        ├── connect-ssh.ps1
+        ├── backup-inspect.ps1
+        ├── adb-tunnel.ps1
+        └── gen-key.ps1
 ```
 
 ---
 
-## 先确认你的车能不能用
+## 进阶说明：工作边界与后续固化演进
 
-| 车型 / 平台 | 软件版本（车机「系统信息 → 软件版本」） | 能否操作 |
-| :--- | :--- | :---: |
-| ID.3 / ID.4 X / ID.4 CROZZ（2021–2023，MEB Gen1 / ICAS3） | **2xxx / 3xxx**（如 2978、2995、3001） | ✅ 适用 |
-| ID.3 / ID.4 Gen2（2024 起，MEB Gen2） | **ID.S 5.0 系列** | ❌ **禁止操作** |
-
-> 经真实 ID.4 **3001 固件**验证：原厂系统默认存在 `root` 空密码、`PermitRootLogin yes`、`PermitEmptyPasswords yes`，且默认启用了 `sshd.socket` 监听 `22` 端口；`wlanmgr.service` 确有 **`FailureAction=reboot-immediate`**。
-
----
-
-## ⚠️ 5 条保命红线
-
-1. **必须挂 P 挡、车辆静止、电量充足**（严禁行驶中或 OTA 升级期间操作）。
-2. **先开「临时 SSH」做体检与备份，绝不一上来就改开机脚本。**
-   - **临时 SSH**：只写内存 `/tmp`，重启即清空，**零变砖、零无限重启风险**。
-   - **持久化 SSH**：需要修改 `/lge/app_rw/wlan/wlan_startup.sh`；因 `wlanmgr.service` 带 `FailureAction=reboot-immediate`，写错会无限重启，**只能使用本仓库加固版脚本**。
-3. **随时备好能进控制台的键盘**：ESP32-S3 工具棒或一把有线 USB-A 键盘 + Type-C 转接头，是断网后的唯一救命通道。
-4. **注意大小写与输入法**：测试时关闭 Caps Lock；虚拟键盘只输英文/数字/符号，不要输中文。
-
----
-
-## 阶段一：零基础「一键开通临时 SSH」（最推荐，零变砖风险）
-
-### 第 1 步：准备东西
-- 已刷好工具棒固件的 **ESP32-S3 开发板**（例：热点 `ID4-S3-Tool`，默认密码 `id4s3tool888`）
-- **手机**（连板卡热点当遥控器）
-- **Windows 笔记本**（连车机热点当终端）
-- 一根**支持数据传输的 USB 线**（不要用纯充电线！）
-
-### 第 2 步：车机通电开机，【先开 Wi-Fi 热点】
-1. 挂 **P 挡**，通电开机，等车机进入主界面。
-2. 在车机设置中 **打开 Wi-Fi 热点**（名称形如 `My VW xxxx`）。
-
-> **为什么必须先开热点**：车机开关热点会刷新 `iptables` 防火墙规则。后开热点可能把临时 SSH 放行的 22 端口冲掉，导致笔记本连不上。
-
-### 第 3 步：插板卡原生 USB-OTG 口 → 手机打开管理页
-1. 数据线接板卡的 **原生 USB-OTG 口**（不是 CH340 串口！）到车机 Type-C 数据口。
-2. 手机连热点 **`ID4-S3-Tool`**（提示「无互联网」时选择**保持连接**）。
-3. 浏览器访问 **`http://192.168.4.1/`**（注意是 `http` 不是 `https`）。
-4. 确认右上角显示**绿色「已连接车机 USB」**。
-
-### 第 4 步：首次设置并一键启动
-1. **切终端热键**：默认 **`Ctrl+Alt+F1`**（部分固件需切 **`Alt+F3`**）。
-2. **打字速度**：首次建议选 **「稳妥 25ms」**（实测在 3001 环境零丢键，约 60–90 秒）。
-3. **取消勾选**「完成后自动发 `Ctrl+Alt+F7` 切回桌面」——这样能亲眼看到屏幕上的 `===ID4_SSH_READY===` 或失败原因。
-4. 点击蓝色大按钮 **「一键开通临时 SSH」**，等待进度条走到 **100%**。
-5. **屏幕变黑是正常的！** 那是切进了 Linux 文本控制台，**不是死机，别慌、别拔线！**
-
-> 工具棒内部先将 Base64 脚本写入内存 `/tmp/p.b64`，经 **SHA256 与 MD5 双重校验通过** 后才执行（丢 1 个字符也会自动中止），全程不触碰 `/lge` 和 `/data`。
-
-### 第 5 步：看车机黑屏最后一行字
-- ✅ **`===ID4_SSH_READY===`**：成功！点手机网页绿色 **「切回原厂桌面 (F7)」**。
-- ❌ **`===ID4_SSH_FAILED===`**：最常见原因——**原厂 `sshd.socket` 已占用 22 端口**。看下方「[问题 2](#问题-2显示-id4_ssh_failed最常见22-端口被占用)」，3 行命令安全切到 `2222` 端口。
-- ❌ **`===HASH_MISMATCH_ABORTED===`**：传输掉字，哈希校验已自动拦截，改 `25ms` 重试即可。
-
-### 第 6 步：笔记本连车机热点，一键登录 & 只读备份
-1. 笔记本连接车机热点 **`My VW xxxx`**（不要连手机热点或家里 Wi-Fi）。
-2. 双击 **`pc-tools\1-connect-ssh.bat`**（端口回车默认 `22`，方式选 `[1]` 空密码；若提示 `password:` 直接按回车）。
-3. 看到 `uid=0(root)` 后，双击 **`pc-tools\2-backup-inspect.bat`**——**绝不修改车机任何文件**，把原厂 `wlan_startup.sh` 和 `iptables.rules` 备份到电脑 `pc-tools\backups\`。
-
----
-
-## 常见问题：到底「要不要等车机重启」？
-
-把这件事拆成两种情况说清楚：
-
-1. **开工前（正常开机进主界面时）：不需要先重启！**  
-   实车验证流程与工具棒（自带 `Ctrl+U`/`Ctrl+C` 清行与旧 PID 清理）均支持开机进主界面后直接操作。网传表格第 1 步先 `reboot` 只是经验性的“清场”。
-2. **一旦执行了重启（主动重启或长按电源硬重启）：【必须】等完全重启完再操作！**  
-   因为重启期间 USB 会断连重枚举、`getty` 未就绪、`firewall-manager` 最长 60 秒才完成初始化（提前加的规则会被冲掉），且 `10.173.189.1` 热点 IP 尚未建立。
-3. **判断“等够了”的 3 个硬标准（同时满足）**：
-   - 车机屏幕**完全回到原厂主界面**（约 40–90 秒）；
-   - 车机 **Wi-Fi 热点已处于开启状态**；
-   - 板卡网页右上角重新变为**绿色「已连接车机 USB」**。
-4. **注意**：`ID4-S3-Tool` 板卡本身**没有**「先重启 → 自动等待 → 再执行第二步」的联动流程；如要严格走表格 4445 端口步骤，需人工等满上面 3 个条件后，通过「虚拟键盘」粘贴整行命令（末尾必须带 `&`）：
-
-```sh
-( /usr/sbin/iptables -C INPUT -s 10.173.189.0/24 -p tcp --dport 4445 -j ACCEPT 2>/dev/null || /usr/sbin/iptables -I INPUT 1 -s 10.173.189.0/24 -p tcp --dport 4445 -j ACCEPT; /usr/bin/socat TCP-LISTEN:4445,bind=10.173.189.1,reuseaddr,fork EXEC:'/bin/sh -i',pty,stderr,setsid,sigint,sane ) >/dev/null 2>&1 &
-```
-
----
-
-## 阶段二（可选进阶）：安全部署持久化 SSH（带自动熔断）
-
-> 只有当你明确需要「**车机重启后免插 S3 板卡也能连 SSH**」时才需要本步骤；平时只做排查/备份用阶段一就够了。
-
-双击 **`pc-tools\3-deploy-safe-ssh.bat`**，脚本会按 4 道安全门（Gate）逐步执行：
-1. **Gate 1**：仅上传 `scripts/*.sh` 到 `/data/lge/wlan/` 并用 `sh -n` 校验语法，不动原厂启动脚本。
-2. **Gate 2**：先在备用端口 **`2222`** 做密钥登录预检，**确认能返回 `uid=0(root)`** 才允许继续。
-3. **Gate 3**：双份备份 `wlan_startup.sh`（`/data/lge/` 和同分区 `/lge/app_rw/wlan/`），`awk` 生成新文件并通过 `sh -n` 后才 `mv` 原子替换。
-4. **自动熔断死手开关**：后续若连续 **3 次**开机没能正常拉起 SSH，钩子会**自动还原原厂脚本并解除布防**，无需键盘即可自愈。
-
-**如需恢复 Android ADB 通道**：连上 SSH 后执行 `sh /data/lge/wlan/adb-setup.sh`，电脑端再执行 `adb connect 10.173.189.1:5555`。
-
----
-
-## 阶段三：卸载与恢复原厂
-
-- **只用了临时 SSH**：直接重启车机即可，内存 `/tmp` 与运行时防火墙规则自动清空，100% 恢复原厂。
-- **部署了持久化 SSH**：双击 **`pc-tools\4-rollback-ssh.bat`**，自动还原 `wlan_startup.sh`、校验语法、解除布防并提示重启。
-
----
-
-## 故障排查与紧急救砖卡
-
-### 问题 1：车机屏幕变黑了，是不是变砖了？
-- 切控制台（`Ctrl+Alt+F1` / `Alt+F3`）后黑屏或左上角有光标是**正常现象**。
-- 点网页绿色 **「切回原厂桌面 (F7)」**（备选 `Ctrl+Alt+F2` / `Alt+F2`）。
-- 若彻底死机无反应，**长按车机屏幕左侧电源键 10 秒**强制重启（临时模式下重启一定能恢复）。
-
-### 问题 2：显示 `===ID4_SSH_FAILED===`（最常见：22 端口被占用）
-真实 3001 固件默认启用 `sshd.socket` 监听 22 端口，直接再起一个 `Port 22` 会报 `Address already in use`（已实测复现）。在「虚拟键盘」先执行 `cat /tmp/id4_ssh/log` 确认，然后输入以下 3 行改用空闲端口 **`2222`**（零风险）：
-
-```sh
-sed -i 's/^Port 22/Port 2222/' /tmp/id4_ssh/sshd.cfg
-/usr/sbin/iptables -I INPUT 1 -s 10.173.189.0/24 -p tcp --dport 2222 -j ACCEPT
-/usr/sbin/sshd -D -e -f /tmp/id4_ssh/sshd.cfg >/tmp/id4_ssh/log 2>&1 &
-```
-
-接着运行 `pc-tools\1-connect-ssh.bat`，端口填 **`2222`**。  
-（仓库 [`scripts/id4_ssh_fixed_port22.sh`](scripts/id4_ssh_fixed_port22.sh) 为已在仿真环境通过验证的完整自动回退脚本。）
-
-### 问题 3：显示 `===HASH_MISMATCH_ABORTED===`
-模拟打字时丢了某个字符，哈希保护机制已自动拦住未执行。将「打字速度」改为 **稳妥 25ms** 重试即可。
-
-### 问题 4：点了按钮完全没反应 / 没切黑屏
-确认右上角是绿色「已连接车机 USB」（换数据线、确认插原生 OTG 口而非 CH340 串口）；若仍未进登录界面，将「切终端热键」改为 **`Alt+F3`** 重试。
-
-### 问题 5：搜不到热点或打不开 `http://192.168.4.1/`
-确认板卡指示灯正常；手机连热点时选「保持连接（无互联网）」；浏览器地址栏输入 `http://192.168.4.1/`（非 `https`）。
-
-### 问题 6：笔记本连不上 `10.173.189.1` 或提示 `Permission denied`
-用 `ipconfig` 确认无线网卡拿到 `10.173.189.x`（连的是车机热点）；确认先开热点再开临时 SSH；临时版在 `1-connect-ssh.bat` 选 `[1]` 空密码，持久化版选 `[2]` 密钥。
-
-### 问题 7：⚠️ 无限重启紧急救砖卡（建议截图存手机）
-- **使用了本仓库加固版**：先让它自然重启 **4 次**，会自动触发 `CIRCUIT BREAKER` 原子还原原厂脚本并解除布防。
-- **防止车机无限重启**：用 S3 工具棒「无限重启自动抢窗救砖」，或用 **有线 USB 键盘 + Type-C 转接头** 按 `Ctrl+Alt+F1`（或 `Alt+F3`）→ `root` 空密码 → 执行：
-
-```sh
-sh /data/lge/wlan/rollback.sh
-# 若没有 rollback.sh，依次尝试以下手动还原命令：
-cp -a /data/lge/wlan_startup.sh.bak /lge/app_rw/wlan/wlan_startup.sh
-# 或同分区备份：
-cp -a /lge/app_rw/wlan/wlan_startup.sh.orig /lge/app_rw/wlan/wlan_startup.sh
-# 或直接删除含 hook.sh 的那一行：
-grep -v 'hook.sh' /lge/app_rw/wlan/wlan_startup.sh > /tmp/.w && mv -f /tmp/.w /lge/app_rw/wlan/wlan_startup.sh
-chmod 755 /lge/app_rw/wlan/wlan_startup.sh
-sh -n /lge/app_rw/wlan/wlan_startup.sh && sync && reboot
-```
-
-> **重要避坑**：绝对不要照抄某些旧文档里的 `cp /data/lge/wlan/hook.sh.bak /data/lge/wlan/hook.sh`，那个文件从未被创建，**照做救不回无限重启**。
-
----
-
-## 一句话速记卡
-
-**P挡开机 → 先开热点 → 插 OTG 口 → 手机连 `ID4-S3-Tool` → `http://192.168.4.1/` → 选 `25ms` + 取消自动 `F7` → 点一键临时 SSH → 看到 `===ID4_SSH_READY===` → 点 `F7` 回桌面 → 电脑连车机热点 → 双击 `1-connect-ssh.bat` + `2-backup-inspect.bat`。**
-
----
-
-## 免责声明
-
-本仓库仅用于个人自有车辆的学习、排查与可维护性研究，风险自负。不包含任何厂商固件、二进制、提取接口类、车辆数据或凭据；不涉及 bootloader 解锁、dm-verity 关闭或分区刷写。改装可能影响车辆保修与合规，请自行评估并遵守当地法律法规。与大众汽车集团及任何供应商无隶属、赞助或背书关系。
+1. **工作原理边界**：阶段一仅向车机 `/tmp/p.b64`、`/tmp/id4_ssh.sh`、`/tmp/id4_ssh/` 写入文件（若缺失会执行 `mkdir -p /var/empty /run/sshd` 并添加运行时 `iptables` 规则）。SHA-256（降级 MD5）校验仅作用于解码后的 `/tmp/id4_ssh.sh`，若车机无校验工具会直接中止（fail-closed）；外部输入包装命令本身仍通过单向 USB HID 发送。
+2. **默认免公钥前提**：阶段一默认空密码登录仅用于临时调试，请确保车机热点已设密码且仅连接操作电脑。
+3. **可选启用公钥认证**：双击 **[pc-tools/4-gen-ssh-key.bat](pc-tools/4-gen-ssh-key.bat)** 生成 `id4_ed25519.pub`（自动复制），电脑连 `ID4-S3-Tool` 打开 `http://192.168.4.1` → 【救砖与设置】粘贴保存。**注意：此公钥仅作用于本工具棒拉起的临时 `/tmp/id4_ssh`**；若以后安装了第三方持久化 `sshd`，需单独配置持久化 `authorized_keys`。
+4. **救砖功能前提**：【救砖与设置】里的还原按钮仅读取车机本地 `/data/lge/wlan_startup.sh.orig`（或 `.bak` / `wlan.installbak`），不会读取电脑 `pc-tools\backups\`。做任何持久化改动前，务必先在车机本地留存只读 `.orig` 备份。
