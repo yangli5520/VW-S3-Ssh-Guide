@@ -52,9 +52,8 @@ id4-s3-ssh-guide/
 2. **先开「临时 SSH」做体检与备份，绝不一上来就改开机脚本。**
    - **临时 SSH**：只写内存 `/tmp`，重启即清空，**零变砖、零无限重启风险**。
    - **持久化 SSH**：需要修改 `/lge/app_rw/wlan/wlan_startup.sh`；因 `wlanmgr.service` 带 `FailureAction=reboot-immediate`，写错会无限重启，**只能使用本仓库加固版脚本**。
-3. **不要照抄网传老教程直接执行 `sed -i '2i ...'`**，也**不要**相信旧文档里 `cp /data/lge/wlan/hook.sh.bak` 这种错误回滚命令（详见 [`docs/icas3-audit.md`](docs/icas3-audit.md)）。
-4. **随时备好能进控制台的键盘**：ESP32-S3 工具棒或一把有线 USB-A 键盘 + Type-C 转接头，是断网后的唯一救命通道。
-5. **注意大小写与输入法**：测试时关闭 Caps Lock；虚拟键盘只输英文/数字/符号，不要输中文。
+3. **随时备好能进控制台的键盘**：ESP32-S3 工具棒或一把有线 USB-A 键盘 + Type-C 转接头，是断网后的唯一救命通道。
+4. **注意大小写与输入法**：测试时关闭 Caps Lock；虚拟键盘只输英文/数字/符号，不要输中文。
 
 ---
 
