@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大众 ID.4 车机 Root / SSH 傻瓜式操作教程</title>
+<style>
+  :root{--bg:#f4f6fa;--card:#ffffff;--ink:#1e293b;--muted:#64748b;--line:#e2e8f0;--pri:#2563eb;--ok:#059669;--ok-bg:#ecfdf5;--warn:#b45309;--warn-bg:#fffbeb;--err:#b91c1c;--err-bg:#fef2f2;--info-bg:#eff6ff;--code-bg:#0f172a;--code-ink:#e2e8f0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:920px;margin:0 auto;padding:24px 16px 60px}
+  header{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:18px;padding:26px 24px;margin-bottom:20px}
+  header h1{margin:0 0 8px;font-size:24px;line-height:1.3}
+  header p{margin:0;color:#cbd5e1;font-size:14px}
+  .pill{display:inline-block;background:rgba(255,255,255,.15);padding:3px 10px;border-radius:999px;font-size:12px;margin:10px 6px 0 0}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:18px}
+  nav.toc b{display:block;margin-bottom:6px;font-size:13px;color:var(--muted)}
+  nav.toc a{display:inline-block;margin:3px 12px 3px 0;color:var(--pri);text-decoration:none;font-size:14px}
+  nav.toc a:hover{text-decoration:underline}
+  section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:18px;box-shadow:0 2px 8px rgba(15,23,42,.03)}
+  h2{margin:0 0 14px;font-size:19px;border-left:4px solid var(--pri);padding-left:10px}
+  .box{border-radius:12px;padding:12px 15px;margin:12px 0;font-size:14px;border:1px solid transparent}
+  .box.ok{background:var(--ok-bg);border-color:#a7f3d0;color:#065f46}
+  .box.warn{background:var(--warn-bg);border-color:#fde68a;color:#92400e}
+  .box.err{background:var(--err-bg);border-color:#fecaca;color:#991b1b}
+  .box.info{background:var(--info-bg);border-color:#bfdbfe;color:#1e40af}
+  pre{background:var(--code-bg);color:var(--code-ink);padding:14px 16px;border-radius:12px;overflow-x:auto;font:13px/1.6 Consolas,"SFMono-Regular",ui-monospace,monospace;margin:10px 0}
+  code{background:#eef2f7;color:#0f172a;padding:1px 6px;border-radius:5px;font:13px Consolas,monospace}
+  pre code{background:transparent;color:inherit;padding:0}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:#f8fafc;font-weight:600}
+  .step{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0;background:#fcfdff}
+  .step-hd{display:flex;align-items:center;gap:10px;font-weight:700;margin-bottom:6px;font-size:15px}
+  .num{background:var(--pri);color:#fff;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+  .why{font-size:13px;color:var(--muted);margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+  .copy-btn{float:right;background:#334155;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;margin:-4px -4px 4px 8px}
+  .copy-btn:hover{background:#475569}
+  details{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;background:#fff}
+  summary{cursor:pointer;font-weight:600;color:#0f172a}
+  .quickcard{background:linear-gradient(135deg,#064e3b,#047857);color:#fff;border-radius:14px;padding:18px 20px;font-size:14px}
+  .quickcard code{background:rgba(255,255,255,.18);color:#fff}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
+  @media(max-width:600px){section{padding:16px}header{padding:20px 16px}table{font-size:12.5px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>大众 ID.4（ICAS3）S3 工具棒 SSH 傻瓜式操作教程</h1>
+    <p>挂 P 挡操作 · 先开热点 · 先用「临时 SSH」零风险体检备份 · 遇到问题直接看第 6 节急救卡</p>
+    <span class="pill">MEB Gen1 / ICAS3</span>
+    <span class="pill">3001 固件仿真验证</span>
+    <span class="pill">含 3 次失败熔断加固脚本</span>
+    <span class="pill">含 Windows 批处理工具</span>
+  </header>
+
+  <nav class="toc">
+    <b>快速跳转</b>
+    <a href="#s0">0. 仓库内容</a>
+    <a href="#s1">1. 红线与车型核对</a>
+    <a href="#s2">2. 一键临时 SSH</a>
+    <a href="#s3">3. 要不要等重启</a>
+    <a href="#s4">4. 加固版持久化</a>
+    <a href="#s5">5. 恢复原厂</a>
+    <a href="#s6">6. 故障排查与救砖卡</a>
+  </nav>
+
+  <section id="s0">
+    <h2>0. 仓库里有什么？</h2>
+    <pre><code>id4-s3-ssh-guide/
+├── README.md                        ← GitHub 首页教程
+├── LICENSE                          ← MIT 协议（自编文档与脚本）
+├── docs/
+│   ├── index.html                   ← 当前图文网页版（GitHub Pages）
+│   └── icas3-audit.md               ← 原版教程 BUG 审计报告
+├── pc-tools/                        ← Windows 双击工具
+│   ├── 1-connect-ssh.bat            ← 一键 SSH 连接（空密码/密钥、22或2222）
+│   ├── 2-backup-inspect.bat         ← 只读体检 + 备份原厂文件到电脑
+│   ├── 3-deploy-safe-ssh.bat        ← 加固版持久化 SSH 部署（含 2222 预检）
+│   └── 4-rollback-ssh.bat           ← 一键卸载持久化 SSH 并恢复原厂
+└── scripts/                         ← 车机端 Shell 脚本（Unix LF）
+    ├── id4_ssh_fixed_port22.sh      ← 临时 SSH 改进版（22 占用自动回退 2222）
+    ├── hook.sh / serve.sh / deploy.sh / rollback.sh / adb-setup.sh</code></pre>
+    <div class="box info">本仓库不含任何车机固件、厂商二进制、私钥或个人隐私数据。仅限自有车辆学习与排查使用，风险自负。</div>
+  </section>
+
+  <section id="s1">
+    <h2>1. 上车前必看：5 条保命红线 &amp; 车型核对</h2>
+    <table>
+      <tr><th>车型 / 平台</th><th>软件版本（系统信息 → 软件版本）</th><th>能否操作</th></tr>
+      <tr><td>ID.3 / ID.4 X / ID.4 CROZZ（2021–2023，MEB Gen1 / ICAS3）</td><td><b>2xxx / 3xxx</b>（如 2978、2995、3001）</td><td>✅ 适用</td></tr>
+      <tr><td>ID.3 / ID.4 Gen2（2024 起，MEB Gen2）</td><td><b>ID.S 5.0 系列</b></td><td>❌ <b>禁止操作</b></td></tr>
+    </table>
+    <div class="box err">
+      <ol style="margin:4px 0 0;padding-left:20px">
+        <li>必须<b>挂 P 挡、静止、电量充足</b>，严禁行驶中或 OTA 中操作。</li>
+        <li>先用<b>临时 SSH</b>（只写内存 <code>/tmp</code>，重启复原，零变砖风险），不要一上来就改开机脚本。</li>
+        <li><b>不要</b>照抄老教程直接跑 <code>sed -i '2i ...' /lge/app_rw/wlan/wlan_startup.sh</code>（<code>wlanmgr.service</code> 确有 <code>FailureAction=reboot-immediate</code>）。</li>
+        <li>手边备好能进控制台的键盘（ESP32-S3 工具棒或有线 USB-A 键盘 + Type-C 转接头）。</li>
+        <li>关闭 Caps Lock，虚拟键盘只输英文/数字/符号，不输中文。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="s2">
+    <h2>2. 阶段一：零基础「一键开通临时 SSH」（最推荐）</h2>
+
+    <div class="step">
+      <div class="step-hd"><span class="num">1</span>准备三样东西</div>
+      <div>① 已烧录的 ESP32-S3 工具棒（热点 <code>ID4-S3-Tool</code>，默认密码 <code>id4s3tool888</code>）；② 手机；③ Windows 笔记本；④ <b>支持数据传输的 USB 线</b>。</div>
+      <div class="why"><b>为什么：</b>板卡模拟 USB 键盘插车机；手机只负责点按钮；笔记本连车机热点当 SSH 终端。</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hd"><span class="num">2</span>车机开机，<b>先打开 Wi-Fi 热点</b></div>
+      <div>挂 P 挡开机进主界面 → 在车机设置中打开 Wi-Fi 热点（名称形如 <code>My VW xxxx</code>）。</div>
+      <div class="why"><b>为什么必须先开热点：</b>开关热点会刷新防火墙规则，后开热点可能把临时放行的 22 端口冲掉。</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hd"><span class="num">3</span>插板卡原生 USB-OTG 口 → 手机打开管理页</div>
+      <div>接板卡 <b>原生 USB-OTG 口</b>（非 CH340 串口）→ 手机连 <code>ID4-S3-Tool</code>（无互联网选<b>保持连接</b>）→ 浏览器打开 <code>http://192.168.4.1/</code> → 确认右上角为<b>绿色「已连接车机 USB」</b>。</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hd"><span class="num">4</span>首次设置并一键启动</div>
+      <div>切终端热键选 <code>Ctrl+Alt+F1</code>（无效改 <code>Alt+F3</code>）→ 打字速度选 <b>稳妥 25ms</b> → <b>取消勾选</b>「完成后自动发 Ctrl+Alt+F7」→ 点蓝色大按钮，等进度条走到 <b>100%</b>。</div>
+      <div class="why"><b>提示：</b>屏幕变黑是切进了 Linux 控制台的正常现象，<b>不是死机，别拔线！</b></div>
+    </div>
+
+    <div class="step">
+      <div class="step-hd"><span class="num">5</span>核对黑屏结果并切回桌面</div>
+      <div>• <code>===ID4_SSH_READY===</code> → 点绿色<b>「切回原厂桌面 (F7)」</b>。<br>• <code>===ID4_SSH_FAILED===</code> → 看下方<a href="#q2">问题 2</a>（原厂 22 端口被占用）。<br>• <code>===HASH_MISMATCH_ABORTED===</code> → 掉字已自动拦截，改 25ms 重试。</div>
+    </div>
+
+    <div class="step">
+      <div class="step-hd"><span class="num">6</span>笔记本连车机热点，一键登录 &amp; 备份</div>
+      <div>笔记本连 <code>My VW xxxx</code> → 双击 <code>pc-tools\1-connect-ssh.bat</code>（端口回车默认 22，选 <code>[1]</code> 空密码，提示 password 直接回车）→ 看到 <code>uid=0(root)</code> 后运行 <code>pc-tools\2-backup-inspect.bat</code> 备份原厂文件。</div>
+    </div>
+  </section>
+
+  <section id="s3">
+    <h2>3. 常见问题：到底要不要等车机重启？</h2>
+    <div class="box warn">
+      • <b>开工前（正常开机进主界面）：不需要先重启！</b><br>
+      • <b>一旦重启了车机：【必须】等完全重启完毕再操作后续步骤！</b>（USB 需重枚举、<code>firewall-manager</code> 最长需 60s 初始化、<code>10.173.189.1</code> 热点 IP 需就绪）。<br>
+      • <b>“等够了”的 3 个硬标准</b>：① 回到原厂主界面（约 40–90 秒）；② Wi-Fi 热点已开启；③ 板卡网页右上角显示绿色「已连接车机 USB」。
+    </div>
+    <p><code>ID4-S3-Tool</code> 工具棒<b>没有</b>「先重启 → 自动等待 → 再跑第二步」的联动流程。如要严格按表格走 4445 端口，请等满上述 3 个条件后，通过「虚拟键盘」粘贴整行命令（末尾必须带 <code>&amp;</code>）：</p>
+    <pre><button class="copy-btn" onclick="copyPre(this)">复制</button><code>( /usr/sbin/iptables -C INPUT -s 10.173.189.0/24 -p tcp --dport 4445 -j ACCEPT 2&gt;/dev/null || /usr/sbin/iptables -I INPUT 1 -s 10.173.189.0/24 -p tcp --dport 4445 -j ACCEPT; /usr/bin/socat TCP-LISTEN:4445,bind=10.173.189.1,reuseaddr,fork EXEC:'/bin/sh -i',pty,stderr,setsid,sigint,sane ) &gt;/dev/null 2&gt;&amp;1 &amp;</code></pre>
+  </section>
+
+  <section id="s4">
+    <h2>4. 阶段二（可选进阶）：安全部署持久化 SSH</h2>
+    <p>只有确定需要「重启后免插 S3 板卡也能连 SSH」时才运行 <code>pc-tools\3-deploy-safe-ssh.bat</code>。内置 4 层保护：</p>
+    <ul>
+      <li><b>Gate 1</b>：仅上传脚本并做 <code>sh -n</code> 语法检查，不动原厂脚本。</li>
+      <li><b>Gate 2</b>：先在备用端口 <b>2222</b> 验证密钥登录 <code>uid=0(root)</code>，通过才碰 22 端口。</li>
+      <li><b>Gate 3</b>：双份备份 + <code>awk</code> 生成校验 + 原子 <code>mv</code> 替换。</li>
+      <li><b>死手开关自动熔断</b>：连续 <b>3 次</b>开机启动失败自动还原原厂脚本并解除布防，无需键盘自愈。</li>
+    </ul>
+    <p>如需 Android ADB 通道：SSH 登录后执行 <code>sh /data/lge/wlan/adb-setup.sh</code>，电脑执行 <code>adb connect 10.173.189.1:5555</code>。</p>
+  </section>
+
+  <section id="s5">
+    <h2>5. 彻底卸载 / 恢复原厂</h2>
+    <div class="box ok">
+      • <b>临时 SSH</b>：直接重启车机即可，内存 <code>/tmp</code> 自动清空，100% 复原。<br>
+      • <b>持久化 SSH</b>：双击 <code>pc-tools\4-rollback-ssh.bat</code> 自动还原并校验语法后重启。
+    </div>
+  </section>
+
+  <section id="s6">
+    <h2>6. 故障排查与紧急救砖卡</h2>
+
+    <details open>
+      <summary>问题 1：车机屏幕变黑了怎么办？</summary>
+      <p>切控制台后黑屏或有光标属正常现象。点网页绿色<b>「切回原厂桌面 (F7)」</b>（备选 <code>Ctrl+Alt+F2</code> / <code>Alt+F2</code>）。彻底死机则<b>长按电源键 10 秒</b>强制重启。</p>
+    </details>
+
+    <details open id="q2">
+      <summary>问题 2：显示 ===ID4_SSH_FAILED===（最常见：22 端口被原厂占用）</summary>
+      <p>3001 原厂默认启用 <code>sshd.socket</code> 监听 22 端口。先看 <code>cat /tmp/id4_ssh/log</code>；若为 <code>Address already in use</code>，在虚拟键盘执行以下 3 行改用空闲端口 <b>2222</b>（零风险）：</p>
+      <pre><button class="copy-btn" onclick="copyPre(this)">复制</button><code>sed -i 's/^Port 22/Port 2222/' /tmp/id4_ssh/sshd.cfg
+/usr/sbin/iptables -I INPUT 1 -s 10.173.189.0/24 -p tcp --dport 2222 -j ACCEPT
+/usr/sbin/sshd -D -e -f /tmp/id4_ssh/sshd.cfg &gt;/tmp/id4_ssh/log 2&gt;&amp;1 &amp;</code></pre>
+      <p>再运行 <code>1-connect-ssh.bat</code> 端口输入 <code>2222</code>。参考完整脚本：<code>scripts/id4_ssh_fixed_port22.sh</code>。</p>
+    </details>
+
+    <details>
+      <summary>问题 3：显示 ===HASH_MISMATCH_ABORTED===</summary>
+      <p>打字途中有掉字，哈希校验已自动拦截。把「打字速度」改为 <b>稳妥 25ms</b> 后重试即可。</p>
+    </details>
+
+    <details>
+      <summary>问题 4：点了没反应 / 没切黑屏</summary>
+      <p>检查右上角是否绿色「已连接车机 USB」（换数据线、插原生 OTG 口）；若无登录界面则将切终端热键改为 <code>Alt+F3</code> 重试。</p>
+    </details>
+
+    <details>
+      <summary>问题 5：连不上热点或打不开 http://192.168.4.1/</summary>
+      <p>确认板卡亮灯；手机连热点时选「保持连接（无互联网）」；地址栏输入 <code>http://192.168.4.1/</code>（非 <code>https</code>）。</p>
+    </details>
+
+    <details>
+      <summary>问题 6：笔记本连不上 10.173.189.1 或 Permission denied</summary>
+      <p>用 <code>ipconfig</code> 确认笔记本拿到 <code>10.173.189.x</code>；确认先开热点再开临时 SSH；临时版选 <code>[1]</code> 空密码，持久化版选 <code>[2]</code> 密钥。</p>
+    </details>
+
+    <details open>
+      <summary style="color:#b91c1c">问题 7：⚠️ 无限重启紧急救砖卡（建议截图存手机）</summary>
+      <p>• <b>用了本仓库加固版</b>：让车机自然重启 <b>4 次</b>，会自动触发 <code>CIRCUIT BREAKER</code> 还原原厂脚本。<br>• <b>老教程改坏无限重启</b>：用 S3 抢窗救砖，或用<b>有线 USB 键盘 + 转接头</b>按 <code>Ctrl+Alt+F1</code>（或 <code>Alt+F3</code>）→ <code>root</code> 空密码 → 执行：</p>
+      <pre><button class="copy-btn" onclick="copyPre(this)">复制</button><code>sh /data/lge/wlan/rollback.sh
+# 若没有 rollback.sh，依次尝试：
+cp -a /data/lge/wlan_startup.sh.bak /lge/app_rw/wlan/wlan_startup.sh
+cp -a /lge/app_rw/wlan/wlan_startup.sh.orig /lge/app_rw/wlan/wlan_startup.sh
+grep -v 'hook.sh' /lge/app_rw/wlan/wlan_startup.sh &gt; /tmp/.w &amp;&amp; mv -f /tmp/.w /lge/app_rw/wlan/wlan_startup.sh
+chmod 755 /lge/app_rw/wlan/wlan_startup.sh
+sh -n /lge/app_rw/wlan/wlan_startup.sh &amp;&amp; sync &amp;&amp; reboot</code></pre>
+      <div class="box err"><b>避坑警示：</b>旧文档写的 <code>cp /data/lge/wlan/hook.sh.bak /data/lge/wlan/hook.sh</code> 是<b>错误的</b>（该文件从未被创建），照做救不回无限重启！</div>
+    </details>
+  </section>
+
+  <div class="quickcard">
+    <b>一句话速记卡（截图存手机）</b><br>
+    P挡开机 → <b>先开热点</b> → 插 OTG 口 → 手机连 <code>ID4-S3-Tool</code> → <code>http://192.168.4.1/</code> → 选 <b>25ms</b> + <b>取消自动 F7</b> → 点一键临时 SSH → 看到 <code>===ID4_SSH_READY===</code> → 点 F7 回桌面 → 电脑连车机热点 → 双击 <code>1-connect-ssh.bat</code> + <code>2-backup-inspect.bat</code>。
+  </div>
+
+  <footer>MIT License · 仅限自有车辆学习与维护使用 · 不含固件与厂商二进制</footer>
+</div>
+<script>
+function copyPre(btn){
+  const txt = btn.parentElement.querySelector('code').innerText;
+  navigator.clipboard?.writeText(txt).then(()=>{
+    const old=btn.textContent; btn.textContent='已复制';
+    setTimeout(()=>btn.textContent=old,1500);
+  }).catch(()=>{
+    const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta);
+    ta.select(); document.execCommand('copy'); ta.remove();
+    const old=btn.textContent; btn.textContent='已复制';
+    setTimeout(()=>btn.textContent=old,1500);
+  });
+}
+</script>
+</body>
+</html>

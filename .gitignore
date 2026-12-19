@@ -1,0 +1,17 @@
+# Local backups & logs (never commit vehicle data or secrets!)
+pc-tools/backups/
+*.log
+*.bak
+*.orig
+
+# SSH keys
+*.key
+*.pem
+*.pub
+id4_ed25519*
+authorized_keys
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
