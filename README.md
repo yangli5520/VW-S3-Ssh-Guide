@@ -7,7 +7,6 @@
 > 本仓库只包含教程文档、Windows 批处理助手和车机端 Shell 脚本，**不包含**任何车机固件镜像、厂商二进制、私钥、车辆数据或个人隐私信息。
 
 - 📖 **图文网页版（可开启 GitHub Pages 在线阅读）**：[`docs/index.html`](docs/index.html)
-- 🔍 **原版教程 BUG 审计报告**：[`docs/icas3-audit.md`](docs/icas3-audit.md)
 
 ---
 
