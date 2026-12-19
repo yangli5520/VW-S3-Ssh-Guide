@@ -8,6 +8,20 @@
 > - 本工具**仅限车辆挂 P 挡静止停放时使用**，操作完毕立即拔下板卡，**严禁插着板卡行车**。
 > - 默认模式只向车机内存 `/tmp` 与运行时 `iptables` 写入临时配置，**不修改 `/lge` 或 `/data` 持久分区**。如未通过 SSH/ADB 自行改动车机文件，重启车机即可清空本次临时状态。
 > - 开源协议见 [LICENSE](LICENSE)；使用本项目所产生的任何风险由使用者自行承担。
+>
+> **完整保姆级图文手册 & 8 大故障急救卡**：请查看 **[00-傻瓜式操作说明.md](00-傻瓜式操作说明.md)**（含车型版本核对表、原理解释及无限重启救砖卡）。
+
+---
+
+## 手机端网页界面预览
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/ui-1-temp-ssh.jpg" width="240" alt="一键 SSH"><br><b>一键 SSH</b></td>
+    <td align="center" width="33%"><img src="docs/images/ui-2-virtual-keyboard.png" width="240" alt="虚拟键盘"><br><b>虚拟键盘</b></td>
+    <td align="center" width="33%"><img src="docs/images/ui-3-rescue-settings.jpg" width="240" alt="救砖与设置"><br><b>救砖与设置</b></td>
+  </tr>
+</table>
 
 ---
 
@@ -108,7 +122,10 @@ id4-s3-tool/
 ├── platformio.ini                 # PlatformIO 编译配置（锁定 espressif32@6.9.0 / dio_opi）
 ├── LICENSE                        # MIT 开源许可证
 ├── .gitignore                     # 已排除 .pio/、release/、pc-tools/backups/、pc-tools/platform-tools/
-├── README.md                      # 本文档
+├── README.md                      # 本文档（快速上手）
+├── 00-傻瓜式操作说明.md            # 完整保姆级操作说明 + 车型核对 + 8 大故障急救卡
+├── docs/
+│   └── images/                    # 板卡手机网页 3 个标签页实拍截图
 ├── firmware/
 │   └── id4-s3-tool-merged-0x0.bin # 合并好的单文件免编译固件（烧录地址 0x0）
 ├── src/
