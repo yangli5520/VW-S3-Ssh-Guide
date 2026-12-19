@@ -19,7 +19,6 @@ id4-s3-ssh-guide/
 ├── .gitignore                       ← 自动忽略备份与密钥文件，防止误传
 ├── docs/
 │   ├── index.html                   ← 离线/在线图文网页版（GitHub Pages 入口）
-│   └── icas3-audit.md               ← 原版教程风险审计报告（为什么不能照抄老教程）
 ├── pc-tools/                        ← 【Windows 电脑端双击即可使用】
 │   ├── 1-connect-ssh.bat            ← 一键 SSH 连接（支持空密码/密钥、22或2222端口）
 │   ├── 2-backup-inspect.bat         ← 只读体检 + 备份原厂关键文件到电脑（零风险）
