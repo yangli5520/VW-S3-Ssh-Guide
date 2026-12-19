@@ -172,7 +172,7 @@ sed -i 's/^Port 22/Port 2222/' /tmp/id4_ssh/sshd.cfg
 
 ### 问题 7：⚠️ 无限重启紧急救砖卡（建议截图存手机）
 - **使用了本仓库加固版**：先让它自然重启 **4 次**，会自动触发 `CIRCUIT BREAKER` 原子还原原厂脚本并解除布防。
-- **老教程改坏导致无限重启**：用 S3 工具棒「无限重启自动抢窗救砖」，或用 **有线 USB 键盘 + Type-C 转接头** 按 `Ctrl+Alt+F1`（或 `Alt+F3`）→ `root` 空密码 → 执行：
+- **防止车机无限重启**：用 S3 工具棒「无限重启自动抢窗救砖」，或用 **有线 USB 键盘 + Type-C 转接头** 按 `Ctrl+Alt+F1`（或 `Alt+F3`）→ `root` 空密码 → 执行：
 
 ```sh
 sh /data/lge/wlan/rollback.sh
