@@ -101,6 +101,84 @@ function Test-TcpPort {
     }
 }
 
+function Test-SshBanner {
+    param(
+        [Parameter(Mandatory = $true)][string]$HostName,
+        [Parameter(Mandatory = $true)][int]$Port,
+        [int]$TimeoutMs = 2000
+    )
+
+    $result = @{
+        TcpOpen  = $false
+        SshReady = $false
+        Banner   = ""
+    }
+    $tcp = $null
+    $stream = $null
+    try {
+        $tcp = New-Object System.Net.Sockets.TcpClient
+        $ar = $tcp.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $ar.AsyncWaitHandle.WaitOne($TimeoutMs, $false)) {
+            return $result
+        }
+        $tcp.EndConnect($ar)
+        if (-not $tcp.Connected) {
+            return $result
+        }
+        $result.TcpOpen = $true
+
+        $stream = $tcp.GetStream()
+        $stream.ReadTimeout = $TimeoutMs
+        $buf = New-Object byte[] 64
+        $read = $stream.Read($buf, 0, $buf.Length)
+        if ($read -gt 0) {
+            $raw = [System.Text.Encoding]::ASCII.GetString($buf, 0, $read)
+            $line = (($raw -split "[\r\n]+")[0]).Trim()
+            $result.Banner = $line
+            if ($line.StartsWith("SSH-")) {
+                $result.SshReady = $true
+            }
+        }
+    } catch {
+        # Keep TcpOpen if connect succeeded and the peer reset before sending a banner
+    } finally {
+        if ($stream) { $stream.Close() }
+        if ($tcp) { $tcp.Close() }
+    }
+    return $result
+}
+
+function Resolve-CarSshPort {
+    param(
+        [Parameter(Mandatory = $true)][string]$HostName,
+        [int]$TimeoutMs = 2000
+    )
+
+    $p2222 = Test-SshBanner -HostName $HostName -Port 2222 -TimeoutMs $TimeoutMs
+    if ($p2222.SshReady) {
+        return @{
+            Port             = 2222
+            Banner           = $p2222.Banner
+            Factory22Blocked = $false
+        }
+    }
+
+    $p22 = Test-SshBanner -HostName $HostName -Port 22 -TimeoutMs $TimeoutMs
+    if ($p22.SshReady) {
+        return @{
+            Port             = 22
+            Banner           = $p22.Banner
+            Factory22Blocked = $false
+        }
+    }
+
+    return @{
+        Port             = 0
+        Banner           = ""
+        Factory22Blocked = [bool]$p22.TcpOpen
+    }
+}
+
 function Confirm-CarHotspotOrExit {
     param(
         [Parameter(Mandatory = $true)][hashtable]$GatewayInfo

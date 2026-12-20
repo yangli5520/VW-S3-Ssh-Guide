@@ -74,16 +74,19 @@ try {
     Write-Host "  [提示] 无法查询 USB 设备列表：$($_.Exception.Message)" -ForegroundColor Yellow
 }
 
-# 4. Car hotspot & port 22
+# 4. Car hotspot & SSH port (2222 / 22)
 Write-Host ""
-Write-Host "[4/4] 检查车机热点网段与 SSH 22 端口" -ForegroundColor White
+Write-Host "[4/4] 检查车机热点网段与临时 SSH 端口 (2222 / 22)" -ForegroundColor White
 $gw = Get-CarGatewayInfo
 if ($gw.Found) {
     Write-Host "  [已连热点] 本机 IP: $($gw.IpList) -> 车机网关: $($gw.Gateway)" -ForegroundColor Green
-    if (Test-TcpPort -HostName $gw.Gateway -Port 22 -TimeoutMs 1500) {
-        Write-Host "  [正常] $($gw.Gateway):22 端口已开启，可直接运行 1-connect-ssh.bat！" -ForegroundColor Green
+    $portInfo = Resolve-CarSshPort -HostName $gw.Gateway -TimeoutMs 1500
+    if ($portInfo.Port -gt 0) {
+        Write-Host "  [正常] $($gw.Gateway):$($portInfo.Port) 临时 SSH 已就绪 ($($portInfo.Banner))，可直接运行 1-connect-ssh.bat！" -ForegroundColor Green
+    } elseif ($portInfo.Factory22Blocked) {
+        Write-Host "  [注意] 检测到 22 端口被原厂 sshd.socket 占用，且 2222 端口尚未开启，请用 v1.1+ 固件执行一键开通临时 SSH。" -ForegroundColor Yellow
     } else {
-        Write-Host "  [未就绪] 已连车机热点，但 $($gw.Gateway):22 尚未开启（请先用 S3 板卡执行一键开通临时 SSH）。" -ForegroundColor Yellow
+        Write-Host "  [未就绪] 已连车机热点，但 $($gw.Gateway) 的 2222/22 临时 SSH 尚未开启（请先用 S3 板卡执行一键开通临时 SSH）。" -ForegroundColor Yellow
     }
 } else {
     Write-Host "  [未连车机热点] 当前未检测到 10.173.x.x 网段（在家自测属正常；上车后请连 My VW xxxx 热点）。" -ForegroundColor DarkGray

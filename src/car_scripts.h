@@ -20,7 +20,7 @@ inline String sanitizePubKey(const String& raw) {
 inline String buildTempSshScript(const String& rawPubKey) {
   String pubKey = sanitizePubKey(rawPubKey);
   String s;
-  s.reserve(1200);
+  s.reserve(1800);
 
   s += "#!/bin/sh\n";
   s += "D=/tmp/id4_ssh\n";
@@ -40,8 +40,11 @@ inline String buildTempSshScript(const String& rawPubKey) {
   s += "  else for k in /etc/ssh/ssh_host_ed25519_key /etc/ssh/ssh_host_rsa_key; do [ -f \"$k\" ] && cp \"$k\" \"$D/hk\" && break; done; fi\n";
   s += "fi\n";
   s += "chmod 600 \"$D/hk\" 2>/dev/null || true\n";
-  s += "cat >\"$C\" <<'__CFG__'\n";
-  s += "Port 22\nHostKey /tmp/id4_ssh/hk\nPidFile /tmp/id4_ssh/pid\nStrictModes no\nSubsystem sftp internal-sftp\n";
+  s += "PORT=22\n";
+  s += "if (netstat -lnt 2>/dev/null || ss -lnt 2>/dev/null) | grep -qE '(:22 |\\.22 )'; then PORT=2222; fi\n";
+  s += "echo \"Port $PORT\" >\"$C\"\n";
+  s += "cat >>\"$C\" <<'__CFG__'\n";
+  s += "HostKey /tmp/id4_ssh/hk\nPidFile /tmp/id4_ssh/pid\nStrictModes no\nSubsystem sftp internal-sftp\n";
   if (pubKey.length() == 0) {
     s += "PermitRootLogin yes\nPasswordAuthentication yes\nPermitEmptyPasswords yes\n__CFG__\n";
   } else {
@@ -54,11 +57,19 @@ inline String buildTempSshScript(const String& rawPubKey) {
   s += "IP=$(command -v iptables 2>/dev/null || true)\n";
   s += "[ -x \"$IP\" ] || [ ! -x /usr/sbin/iptables ] || IP=/usr/sbin/iptables\n";
   s += "[ -x \"$IP\" ] || [ ! -x /sbin/iptables ] || IP=/sbin/iptables\n";
-  s += "[ -x \"$IP\" ] && { \"$IP\" -C INPUT -s \"$N\" -p tcp --dport 22 -j ACCEPT 2>/dev/null || \"$IP\" -I INPUT 1 -s \"$N\" -p tcp --dport 22 -j ACCEPT; }\n";
+  s += "[ -x \"$IP\" ] && { \"$IP\" -C INPUT -s \"$N\" -p tcp --dport \"$PORT\" -j ACCEPT 2>/dev/null || \"$IP\" -I INPUT 1 -s \"$N\" -p tcp --dport \"$PORT\" -j ACCEPT; }\n";
   s += "\"$S\" -D -e -f \"$C\" </dev/null >\"$D/log\" 2>&1 &\n";
   s += "sleep 1\n";
   s += "P=$(cat \"$D/pid\" 2>/dev/null || true)\n";
-  s += "if [ -n \"$P\" ] && kill -0 \"$P\" 2>/dev/null; then echo \"===ID4_SSH_READY===\"; else echo \"===ID4_SSH_FAILED===\"; cat \"$D/log\" 2>/dev/null || true; fi\n";
+  s += "if { [ -z \"$P\" ] || ! kill -0 \"$P\" 2>/dev/null; } && [ \"$PORT\" = \"22\" ]; then\n";
+  s += "  PORT=2222\n";
+  s += "  sed -i 's/^Port 22$/Port 2222/' \"$C\"\n";
+  s += "  [ -x \"$IP\" ] && { \"$IP\" -C INPUT -s \"$N\" -p tcp --dport 2222 -j ACCEPT 2>/dev/null || \"$IP\" -I INPUT 1 -s \"$N\" -p tcp --dport 2222 -j ACCEPT; }\n";
+  s += "  \"$S\" -D -e -f \"$C\" </dev/null >\"$D/log\" 2>&1 &\n";
+  s += "  sleep 1\n";
+  s += "  P=$(cat \"$D/pid\" 2>/dev/null || true)\n";
+  s += "fi\n";
+  s += "if [ -n \"$P\" ] && kill -0 \"$P\" 2>/dev/null; then echo \"$PORT\" >\"$D/port\"; echo \"===ID4_SSH_READY:$PORT===\"; else echo \"===ID4_SSH_FAILED===\"; cat \"$D/log\" 2>/dev/null || true; fi\n";
   return s;
 }
 

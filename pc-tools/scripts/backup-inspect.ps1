@@ -19,13 +19,19 @@ if (-not (Confirm-CarHotspotOrExit -GatewayInfo $gw)) {
 }
 $targetHost = $gw.Gateway
 
-if (-not (Test-TcpPort -HostName $targetHost -Port 22 -TimeoutMs 2500)) {
-    Write-Host "[错误] ${targetHost}:22 未连通，请先开通临时 SSH 并连上车机热点。" -ForegroundColor Red
+$portInfo = Resolve-CarSshPort -HostName $targetHost -TimeoutMs 2500
+if ($portInfo.Port -eq 0) {
+    if ($portInfo.Factory22Blocked) {
+        Write-Host "[错误] 检测到 ${targetHost}:22 被原厂 sshd.socket 占用，且 2222 端口尚未开启。请先用 v1.1+ 固件开通临时 SSH。" -ForegroundColor Red
+    } else {
+        Write-Host "[错误] ${targetHost} 的临时 SSH (2222 / 22) 未连通，请先开通临时 SSH 并连上车机热点。" -ForegroundColor Red
+    }
     return
 }
+Write-Host "已自动锁定临时 SSH 端口：$($portInfo.Port) ($($portInfo.Banner))" -ForegroundColor Green
 
 $keyPath = Join-Path $env:USERPROFILE ".ssh\id4_ed25519"
-$sshArgs = @("-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=NUL")
+$sshArgs = @("-p", "$($portInfo.Port)", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=NUL")
 if (Test-Path $keyPath) {
     $mode = Read-Host "检测到本地私钥 id4_ed25519: 1=免公钥直连[默认], 2=使用私钥"
     if ($mode -eq '2') {
@@ -61,9 +67,18 @@ for b in sshd ssh-keygen base64 openssl sha256sum md5sum adb nc; do
 done
 echo "--- ls /lge/app_rw/wlan ---"; ls -la /lge/app_rw/wlan 2>&1
 echo "--- ls /data/lge ---"; ls -la /data/lge /data/lge/wlan 2>&1
+echo "--- netstat ssh/adb ---"; netstat -lntp 2>/dev/null | grep -E ':22 |:2222 |:5555 ' || true
+echo "--- systemctl ssh ---"; systemctl list-units '*ssh*' --all 2>/dev/null || true
+echo "--- br0 neighbors ---"; ip neigh show dev br0 2>&1 || cat /proc/net/arp 2>&1 || true
 echo "--- android 192.168.0.99 ---"
 ping -c 1 -W 1 192.168.0.99 2>&1 || true
-if command -v nc >/dev/null 2>&1; then nc -z -w 1 192.168.0.99 5555 2>&1 && echo "TCP_5555_OPEN" || echo "TCP_5555_CLOSED"; fi
+if command -v bash >/dev/null 2>&1; then
+  bash -c 'exec 3<>/dev/tcp/192.168.0.99/5555 && echo TCP_5555_OPEN || echo TCP_5555_CLOSED' 2>/dev/null &
+  _p=$!
+  sleep 2
+  kill "$_p" 2>/dev/null && echo "TCP_5555_TIMEOUT"
+  wait "$_p" 2>/dev/null || true
+fi
 echo "--- tmp ssh log ---"; cat /tmp/id4_ssh/log 2>&1 || true
 echo "===END_REPORT==="
 '@

@@ -60,7 +60,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 
 <div class="hdr">
   <div class="hdr-top">
-    <div class="title">ID.4 S3-N16R8 工具棒</div>
+    <div class="title">ID.4 S3-N16R8 工具棒 v1.1</div>
     <div class="badge"><span id="usbDot" class="dot"></span><span id="usbText">检测中...</span></div>
   </div>
   <div class="status-row">
@@ -81,11 +81,11 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   <div class="card">
     <button id="btnTempSsh" class="btn btn-big" onclick="startTempSsh()">一键开通临时 SSH（免固化·免公钥）</button>
     <div class="tip">
-      <strong>作用范围：</strong>仅向车机内存 <code>/tmp</code> 与运行时 <code>iptables</code> 写入临时配置，不修改 <code>/lge</code> 或 <code>/data</code>。过程约 <strong>25~45 秒</strong>（以进度条到 100% 为准），期间切到控制台黑屏属正常现象；重启车机即可清空本次临时配置。
+      <strong>作用范围：</strong>仅向车机内存 <code>/tmp</code> 与运行时 <code>iptables</code> 写入临时配置，不修改 <code>/lge</code> 或 <code>/data</code>。自动兼容 <code>3001</code> 等原厂占用 <code>22</code> 端口的固件（自动切至 <code>2222</code> 端口，不动原厂服务）。过程约 <strong>25~45 秒</strong>（以进度条到 100% 为准），期间切终端可能黑屏，也可能在 <code>3001</code> 上保持原厂界面静默执行，均属正常；重启车机即可清空本次临时配置。
     </div>
     <label class="chk">
       <input type="checkbox" id="autoReturnHmi" checked>
-      <span>完成后自动发 <code>Ctrl+Alt+F7</code> 切回桌面（首次排错可取消勾选以在车机屏幕查看 <code>===ID4_SSH_READY===</code>）</span>
+      <span>完成后自动发 <code>Ctrl+Alt+F7</code> 切回桌面（首次排错可取消勾选以在车机屏幕查看 <code>===ID4_SSH_READY:端口===</code>）</span>
     </label>
     <div class="grid2" style="margin-top:8px">
       <div>
@@ -93,7 +93,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
         <select id="consoleMode">
           <option value="0">Ctrl+Alt+F1（默认）</option>
           <option value="1">Alt+F3（个别固件）</option>
-          <option value="2">不切终端（直接输入）</option>
+          <option value="2">不切终端（3001 静默直输）</option>
         </select>
       </div>
       <div>
@@ -162,7 +162,7 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
     <div class="grid2">
       <button class="btn btn-sec" onclick="quickCmd('id')">查看当前权限 (id)</button>
       <button class="btn btn-sec" onclick="quickCmd('ip a | grep 10.173')">查看热点 IP</button>
-      <button class="btn btn-sec" onclick="quickCmd('netstat -lnt | grep :22')">检查 22 端口</button>
+      <button class="btn btn-sec" onclick="quickCmd('netstat -lnt | grep :22')">检查 22/2222 端口</button>
       <button class="btn btn-sec" onclick="quickCmd('cat /tmp/id4_ssh/log')">查看 SSH 日志</button>
     </div>
   </div>

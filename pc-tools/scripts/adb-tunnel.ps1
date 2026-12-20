@@ -38,16 +38,23 @@ if (Test-TcpPort -HostName "127.0.0.1" -Port 5555 -TimeoutMs 300) {
 }
 
 $targetHost = $gw.Gateway
-if (-not (Test-TcpPort -HostName $targetHost -Port 22 -TimeoutMs 2500)) {
-    Write-Host "[错误] ${targetHost}:22 未连通，请先开通临时 SSH 并连上车机热点。" -ForegroundColor Red
+$portInfo = Resolve-CarSshPort -HostName $targetHost -TimeoutMs 2500
+if ($portInfo.Port -eq 0) {
+    if ($portInfo.Factory22Blocked) {
+        Write-Host "[错误] 检测到 ${targetHost}:22 被原厂 sshd.socket 占用，且 2222 端口尚未开启。请先用 v1.1+ 固件开通临时 SSH。" -ForegroundColor Red
+    } else {
+        Write-Host "[错误] ${targetHost} 的临时 SSH (2222 / 22) 未连通，请先开通临时 SSH 并连上车机热点。" -ForegroundColor Red
+    }
     return
 }
+Write-Host "已自动锁定临时 SSH 端口：$($portInfo.Port) ($($portInfo.Banner))" -ForegroundColor Green
+Write-Host "[提示] 原厂 3001 系统默认关闭 192.168.0.99:5555，需先在车机安卓侧开启 ADB 调试后方可连接。" -ForegroundColor Yellow
 
 $androidIp = Read-Host "请输入车机内部安卓子系统 IP（直接回车默认 192.168.0.99）"
 if ([string]::IsNullOrWhiteSpace($androidIp)) { $androidIp = "192.168.0.99" }
 
 $keyPath = Join-Path $env:USERPROFILE ".ssh\id4_ed25519"
-$sshArgs = @("-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=NUL", "-N", "-L", "5555:${androidIp}:5555")
+$sshArgs = @("-p", "$($portInfo.Port)", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=NUL", "-N", "-L", "5555:${androidIp}:5555")
 if (Test-Path $keyPath) {
     $mode = Read-Host "检测到本地私钥 id4_ed25519: 1=免公钥直连[默认], 2=使用私钥"
     if ($mode -eq '2') { $sshArgs += @("-i", $keyPath) } else { $sshArgs += @("-o", "PubkeyAuthentication=no") }
