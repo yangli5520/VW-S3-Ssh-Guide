@@ -46,6 +46,7 @@ if (Test-Path $keyPath) {
 }
 
 $remoteCmd = @'
+
 echo "===START_B64:wlan_startup.sh==="
 [ -f /lge/app_rw/wlan/wlan_startup.sh ] && base64 /lge/app_rw/wlan/wlan_startup.sh 2>/dev/null || echo ""
 echo "===END_B64==="
@@ -81,6 +82,7 @@ if command -v bash >/dev/null 2>&1; then
 fi
 echo "--- tmp ssh log ---"; cat /tmp/id4_ssh/log 2>&1 || true
 echo "===END_REPORT==="
+:
 '@
 
 $remoteCmdLf = $remoteCmd -replace "`r`n", "`n"
@@ -135,3 +137,4 @@ if ($repMatch.Success) {
 }
 
 Write-Host "`n备份目录：$backupDir" -ForegroundColor Cyan
+Write-Host ""
