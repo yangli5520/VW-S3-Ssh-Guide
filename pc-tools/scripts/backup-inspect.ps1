@@ -46,7 +46,6 @@ if (Test-Path $keyPath) {
 }
 
 $remoteCmd = @'
-
 echo "===START_B64:wlan_startup.sh==="
 [ -f /lge/app_rw/wlan/wlan_startup.sh ] && base64 /lge/app_rw/wlan/wlan_startup.sh 2>/dev/null || echo ""
 echo "===END_B64==="
@@ -82,22 +81,57 @@ if command -v bash >/dev/null 2>&1; then
 fi
 echo "--- tmp ssh log ---"; cat /tmp/id4_ssh/log 2>&1 || true
 echo "===END_REPORT==="
-:
+exit 0 #
 '@
 
 $remoteCmdLf = $remoteCmd -replace "`r`n", "`n"
 $sshArgs += @("root@$targetHost", "sh -s")
 
-# Pipe via stdin so PowerShell 5.1 never strips inner double quotes
-$prevEap = $ErrorActionPreference
-$ErrorActionPreference = 'Continue'
-$rawLines = $remoteCmdLf | & $sshExe @sshArgs 2>&1
-$sshExit = $LASTEXITCODE
-$ErrorActionPreference = $prevEap
+# Write raw UTF-8 (no BOM) LF-only bytes via ProcessStartInfo so PowerShell 5.1
+# never injects a UTF-8 BOM or CRLF into sh -s stdin.
+$argString = ($sshArgs | ForEach-Object {
+    if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
+}) -join ' '
 
-$rawOut = ($rawLines | ForEach-Object { $_.ToString() }) -join "`n"
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = $sshExe
+$psi.Arguments = $argString
+$psi.UseShellExecute = $false
+$psi.RedirectStandardInput = $true
+$psi.RedirectStandardOutput = $true
+$psi.RedirectStandardError = $true
+$psi.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+$psi.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+
+$proc = New-Object System.Diagnostics.Process
+$proc.StartInfo = $psi
+# .NET 4.x under chcp 65001 emits a UTF-8 BOM on Process.StandardInput unless
+# Console.InputEncoding has encoderShouldEmitUTF8Identifier = false.
+$prevInputEnc = [Console]::InputEncoding
+try {
+    [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
+    [void]$proc.Start()
+} finally {
+    [Console]::InputEncoding = $prevInputEnc
+}
+
+$outTask = $proc.StandardOutput.ReadToEndAsync()
+$errTask = $proc.StandardError.ReadToEndAsync()
+
+$payloadBytes = [System.Text.Encoding]::UTF8.GetBytes($remoteCmdLf + "`n")
+$proc.StandardInput.BaseStream.Write($payloadBytes, 0, $payloadBytes.Length)
+$proc.StandardInput.BaseStream.Flush()
+$proc.StandardInput.BaseStream.Close()
+
+$proc.WaitForExit()
+$sshExit = $proc.ExitCode
+$rawOut = $outTask.Result
+$rawErr = $errTask.Result
+$proc.Dispose()
+
 if ($sshExit -ne 0 -or [string]::IsNullOrWhiteSpace($rawOut) -or ($rawOut -notmatch "===START_REPORT===")) {
     Write-Host "[错误] SSH 读取失败（退出码: $sshExit），未创建备份目录。" -ForegroundColor Red
+    if ($rawErr) { Write-Host $rawErr -ForegroundColor DarkGray }
     if ($rawOut) { Write-Host $rawOut -ForegroundColor DarkGray }
     return
 }
